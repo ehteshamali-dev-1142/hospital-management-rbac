@@ -111,7 +111,7 @@ Current states: `DRAFT -> SUBMITTED -> PAID | DENIED`, `DENIED -> DRAFT`. There 
 Files: `apps/web/src/components/AuditTrail.tsx`, `apps/api/src/middleware/audit.ts`
 
 ### Done
-- [x] All / Allow / Deny filter
+- [x] All / Allowed / Denied filter, plain-language entries
 - [x] Role, endpoint, reason and timestamp
 - [x] `GET /api/audit` restricted to admin roles
 
@@ -124,11 +124,11 @@ Files: `apps/web/src/components/AuditTrail.tsx`, `apps/api/src/middleware/audit.
 
 ## 6. Request & policy drawer
 
-File: `apps/web/src/components/RequestInspector.tsx`
+File: `apps/web/src/components/ApiTrace.tsx`
 
 ### Done
-- [x] Collapsed by default
-- [x] Status, action, actor, summary, time and response JSON
+- [x] Closed by default behind a "Developer / API trace" link
+- [x] Status, action, actor, time and response JSON; adds technical detail to audit entries
 
 ### Left
 - [ ] **INS-1 (P2)** Show request headers and request body.

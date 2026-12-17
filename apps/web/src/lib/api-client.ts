@@ -1,5 +1,4 @@
 import type {
-  ApiErrorResponse,
   AuditLog,
   AuthUser,
   Claim,
@@ -48,11 +47,6 @@ async function request<T>(
       },
     };
   }
-}
-
-/** The message from the API's error body, or the fallback if there is none. */
-export function describeError(body: unknown, fallback: string): string {
-  return (body as Partial<ApiErrorResponse> | undefined)?.error?.message ?? fallback;
 }
 
 export const hmsApi = {

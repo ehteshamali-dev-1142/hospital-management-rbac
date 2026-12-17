@@ -1,7 +1,8 @@
 import { useCallback, useRef, useState } from "react";
 import type { AuditLog, Claim, Encounter, Order, Patient, Role } from "@hms/shared-types";
 import { can, canOpenTab } from "@/lib/access";
-import { describeError, hmsApi, type ApiResult } from "@/lib/api-client";
+import { hmsApi, type ApiResult } from "@/lib/api-client";
+import { errorMessage } from "@/lib/messages";
 import type { NewEvent, Resource, WorkspaceTab } from "./types";
 
 function loading<T>(): Resource<T> {
@@ -63,7 +64,7 @@ export function useWorkspaceData(report: (actorId: string, event: NewEvent) => v
         status: failure ? failure.status : pat.status,
         ok: !failure,
         summary: failure
-          ? describeError(failure.error, "Some workspace data could not be loaded.")
+          ? errorMessage(failure.status, failure.error)
           : entries.map(([name, res]) => `${name} ${res.status}`).join(" · "),
         payload: Object.fromEntries(entries.map(([name, res]) => [name, res.status])),
       });

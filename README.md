@@ -24,7 +24,7 @@ Things to try:
 1. Switch from **Dr. Arjun Patel** to **Elena Vance** (system admin). *Billing & claims* and *Audit trail* appear; switch back and they are gone.
 2. As **Hannah Brooks** (pharmacist), dispense the Azithromycin order with a note.
 3. As **Dr. Arjun Patel**, move the triaged encounter straight to *Completed*. The API answers 409 and lists what is allowed.
-4. Call the API as a role that lacks the permission, then open *Audit trail* as **Elena Vance** and filter by *Deny*:
+4. Call the API as a role that lacks the permission, then open *Audit trail* as **Elena Vance** and filter by *Denied*. *Developer / API trace* at the bottom of the page shows the raw request and status codes:
 
    ```bash
    curl -i -H "x-demo-user-id: u-doc" http://localhost:4000/api/audit   # 403

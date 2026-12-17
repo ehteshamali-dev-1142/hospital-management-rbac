@@ -18,7 +18,7 @@ export function useWorkbench() {
   const [tab, setTab] = useState<WorkspaceTab>("clinical");
   const personasRef = useRef<AuthUser[]>([]);
 
-  const { lastEvent, rejection, record: log, dismissRejection, reset } = useRequestLog();
+  const { lastEvent, notice, record: log, dismissNotice, reset } = useRequestLog();
 
   const record = useCallback(
     (actorId: string, event: NewEvent) => {
@@ -68,7 +68,7 @@ export function useWorkbench() {
 
   const openTab = (next: WorkspaceTab) => {
     setTab(next);
-    dismissRejection();
+    dismissNotice();
     if (next !== "clinical") {
       clear(next);
       void load(userId, roleOf(userId), next, true);
@@ -89,8 +89,8 @@ export function useWorkbench() {
     auditLogs: data.auditLogs,
     isLoading: data.isLoading,
     lastEvent,
-    rejection,
-    dismissRejection,
+    notice,
+    dismissNotice,
     switchPersona,
     openTab,
     refresh,

@@ -1,7 +1,8 @@
 import { useState } from "react";
 import type { Claim, CreatePatientRequest, Encounter, Order } from "@hms/shared-types";
-import { describeError, hmsApi, type ApiResult } from "@/lib/api-client";
+import { hmsApi, type ApiResult } from "@/lib/api-client";
 import { formatLabel } from "@/lib/format";
+import { errorMessage } from "@/lib/messages";
 import type { NewEvent } from "./types";
 
 /** Every write the workbench can make, each recorded and followed by a reload. */
@@ -22,7 +23,7 @@ export function useRecordActions(
     try {
       const res = await send();
       if (res.ok && res.data) {
-        record(userId, { action, status: res.status, ok: true, ...describe(res.data) });
+        record(userId, { action, status: res.status, ok: true, notify: true, ...describe(res.data) });
         await reload();
         return true;
       }
@@ -30,7 +31,7 @@ export function useRecordActions(
         action,
         status: res.status,
         ok: false,
-        summary: describeError(res.error, "The request was rejected."),
+        summary: errorMessage(res.status, res.error),
         payload: res.error ?? {},
       });
       return false;
@@ -60,7 +61,7 @@ export function useRecordActions(
       `PATCH /api/encounters/${id}/status`,
       () => hmsApi.updateEncounterStatus(userId, id, status),
       ({ encounter }) => ({
-        summary: `Encounter ${id} is now ${formatLabel(encounter.status)}`,
+        summary: `Encounter moved to ${formatLabel(encounter.status)}`,
         payload: encounter,
       })
     );
@@ -90,7 +91,7 @@ export function useRecordActions(
       `PATCH /api/claims/${id}/status`,
       () => hmsApi.updateClaimStatus(userId, id, status),
       ({ claim }) => ({
-        summary: `Claim ${id} is now ${formatLabel(claim.status)}`,
+        summary: `Claim marked ${formatLabel(claim.status).toLowerCase()}`,
         payload: claim,
       })
     );

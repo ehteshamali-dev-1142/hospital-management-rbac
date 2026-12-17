@@ -1,18 +1,21 @@
 "use client";
 
+import { useState } from "react";
+import { ApiTrace } from "@/components/ApiTrace";
 import { AuditTrail } from "@/components/AuditTrail";
 import { ClaimsPanel } from "@/components/ClaimsPanel";
 import { CommandBar } from "@/components/CommandBar";
 import { EncounterBoard } from "@/components/EncounterBoard";
 import { OrderBoard } from "@/components/OrderBoard";
-import { KpiStrip, RejectionBanner } from "@/components/Overview";
+import { Notice } from "@/components/Notice";
+import { KpiStrip } from "@/components/Overview";
 import { PatientRegistry } from "@/components/PatientRegistry";
-import { RequestInspector } from "@/components/RequestInspector";
 import { useWorkbench } from "@/hooks/useWorkbench";
 import { can } from "@/lib/access";
 
 export default function HospitalWorkbenchPage() {
   const wb = useWorkbench();
+  const [traceOpen, setTraceOpen] = useState(false);
   const role = wb.activeUser?.role;
   const showOrders = can(role, "order:read");
 
@@ -35,7 +38,6 @@ export default function HospitalWorkbenchPage() {
           patients={wb.patients}
           encounters={wb.encounters}
           orders={showOrders ? wb.orders : null}
-          lastEvent={wb.lastEvent}
         />
 
         {/* Keyed by persona so drafts and selections never carry over between staff. */}
@@ -80,17 +82,15 @@ export default function HospitalWorkbenchPage() {
               onUpdate={wb.updateClaim}
             />
           )}
-          {wb.tab === "audit" && <AuditTrail auditLogs={wb.auditLogs} />}
+          {wb.tab === "audit" && <AuditTrail auditLogs={wb.auditLogs} technical={traceOpen} />}
         </div>
 
-        <RequestInspector event={wb.lastEvent} />
-
         {/* Stays visible wherever the user has scrolled to. */}
-        {wb.rejection && (
-          <div className="sticky bottom-3 z-30">
-            <RejectionBanner event={wb.rejection} onDismiss={wb.dismissRejection} />
-          </div>
-        )}
+        <div aria-live="polite" className="sticky bottom-3 z-30">
+          {wb.notice && <Notice event={wb.notice} onDismiss={wb.dismissNotice} />}
+        </div>
+
+        <ApiTrace event={wb.lastEvent} open={traceOpen} onToggle={() => setTraceOpen((open) => !open)} />
       </main>
     </div>
   );

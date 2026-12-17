@@ -35,7 +35,7 @@ export function ResourceView<T>({
     resource.state === "loading"
       ? "Loading"
       : resource.state === "error"
-        ? "Could not load this data. Check the API, then refresh."
+        ? "Could not load this information. Select Refresh to try again."
         : resource.items.length === 0
           ? empty
           : null;
