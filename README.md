@@ -131,7 +131,20 @@ Errors always have the same shape:
 
 ## Configuration
 
-Copy [`.env.example`](.env.example) to `.env` to use [Turso](https://turso.tech) or change ports and origins. In production the API refuses to start without `TURSO_DATABASE_URL` and `CORS_ORIGIN`.
+Copy [`.env.example`](.env.example) to `.env` to use [Turso](https://turso.tech) or change ports and origins. In production the API refuses to start without `TURSO_DATABASE_URL`.
+
+## Deploy to Vercel
+
+[`vercel.json`](vercel.json) deploys both apps as one project with two [services](https://vercel.com/docs/services) on one domain: `/api/*` and `/health` go to the API, everything else to the web app.
+
+1. Create a Turso database and token.
+2. Import the repository into Vercel. Leave the root directory at the repository root.
+3. Add `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` as environment variables. Do not set `NEXT_PUBLIC_API_URL`.
+4. Deploy. The first API request creates the tables and seeds the demo data.
+
+The services have no bindings: only the browser calls the API, never the web server.
+
+Anyone who has the link can act as any persona, and there is no rate limiting. Use synthetic data only.
 
 ## Demo shortcuts
 
@@ -141,6 +154,6 @@ Copy [`.env.example`](.env.example) to `.env` to use [Turso](https://turso.tech)
 | Publishes the persona list | Keep the user directory private |
 | Writes audit rows after the request, to an ordinary table | Write them in the same transaction, to append-only storage |
 | No rate limiting | Limit requests per client |
-| Creates tables at startup | Run versioned migrations |
+| Creates tables at startup, or on the first request | Run versioned migrations |
 
 More in [ARCHITECTURE.md](docs/ARCHITECTURE.md).

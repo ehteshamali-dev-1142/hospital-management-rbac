@@ -47,7 +47,7 @@
 ## Trade-offs
 
 - **libSQL with hand-written SQL.** Small schema, parameterised queries, no ORM to learn. The same code runs against a local file and Turso.
-- **Migrations at startup.** `CREATE TABLE IF NOT EXISTS` plus added columns. Enough for one instance; versioned migrations would be needed for more.
+- **Migrations on demand.** `CREATE TABLE IF NOT EXISTS` plus added columns, run once per process: at startup locally, on the first request of a serverless instance. Versioned migrations would be needed for anything larger.
 - **Audit writes can be lost.** The row is written after the change. If that write fails, the error is logged and the client still gets the true result. A transactional outbox would close the gap.
 - **Unauthenticated requests are not audited**, because no permission is checked and there is no actor to record.
 - **No department scoping.** Department admins see all departments.

@@ -1,13 +1,11 @@
 import { serve } from "@hono/node-server";
-import { createApp } from "./app.js";
+import { createApp } from "./create-app.js";
 import { env } from "./config/env.js";
 import { isLocalDatabase } from "./db/client.js";
-import { migrate } from "./db/schema.js";
-import { seedIfEmpty } from "./db/seed.js";
+import { ensureDatabase } from "./db/ready.js";
 
 async function main() {
-  await migrate();
-  await seedIfEmpty();
+  await ensureDatabase();
   serve({ fetch: createApp().fetch, port: env.PORT }, (info) => {
     console.log(`HMS API running at http://localhost:${info.port}`);
     console.log(isLocalDatabase ? "Database: local file (set TURSO_DATABASE_URL to use Turso)" : "Database: Turso");

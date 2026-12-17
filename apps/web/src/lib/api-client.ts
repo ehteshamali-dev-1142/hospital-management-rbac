@@ -9,7 +9,7 @@ import type {
   Patient,
 } from "@hms/shared-types";
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
+const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "";
 
 export interface ApiResult<T> {
   ok: boolean;
@@ -44,7 +44,7 @@ async function request<T>(
       ok: false,
       status: 0,
       error: {
-        error: { code: "INTERNAL", message: `Cannot reach the API at ${API_BASE}. Is "npm run dev:api" running?` },
+        error: { code: "INTERNAL", message: `Cannot reach the API${API_BASE ? ` at ${API_BASE}` : ""}. Is it running?` },
       },
     };
   }

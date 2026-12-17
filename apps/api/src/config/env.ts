@@ -23,14 +23,15 @@ function corsOrigins(): string[] {
     .map((origin) => origin.trim().replace(/\/$/, ""))
     .filter(Boolean);
   if (configured.length) return configured;
-  if (NODE_ENV === "production") throw new Error("CORS_ORIGIN is required in production");
+  // A production deployment serves the web app and API from one origin.
+  if (NODE_ENV === "production") return [];
   return ["http://localhost:3000", "http://127.0.0.1:3000"];
 }
 
 export const env = {
   PORT: Number(process.env.PORT ?? 4000),
   NODE_ENV,
-  /** Browser origins allowed to call the API. */
+  /** Other sites allowed to call the API from a browser. */
   CORS_ORIGINS: corsOrigins(),
   /** Falls back to a local database file until Turso credentials are set. */
   TURSO_DATABASE_URL:

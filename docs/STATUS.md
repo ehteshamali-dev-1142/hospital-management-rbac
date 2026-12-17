@@ -20,14 +20,14 @@ Last audited: 2026-12-17
 | 5. Audit & compliance console | Partially done, close | AUD-3 Log failed logins |
 | 6. Request & policy drawer | Partially done, close | INS-1 Headers and body |
 | 7. Security & API hardening | Partially done | SEC-3b Rate limiting |
-| 8. Vercel deployment | Left | DEP-1 API entry point |
+| 8. Vercel deployment | Partially done | DEP-3 Turso database |
 | 9. Repo quality & docs | Partially done | REPO-1 Commit and push |
 
 ## Recommended order
 
 1. REPO-1, REPO-2
 2. SEC-3b, SEC-4
-3. DEP-1 to DEP-5
+3. DEP-3, DEP-5
 4. REPO-3b
 5. ORD-1, REG-1
 6. Remaining P1, then P2
@@ -148,12 +148,12 @@ This is a portfolio demo with synthetic data. It must not hold real patient data
 
 ## 8. Vercel deployment
 
-Two Vercel projects from this repo: `apps/web` and `apps/api`.
+One Vercel project with two services, `web` and `api`, defined in `vercel.json`.
 
-- [ ] **DEP-1 (P0)** Add a Vercel entry that default-exports `createApp()` (`app.ts` is already free of side effects), and run migrations without the startup `main()`.
-- [ ] **DEP-2 (P0)** Build `packages/shared-types` before each app.
+- [x] **DEP-1 (P0)** Vercel entry (`apps/api/src/app.ts`), with migrations on the first request.
+- [x] **DEP-2 (P0)** Build `packages/shared-types` before each app.
 - [ ] **DEP-3 (P0)** Create the Turso database and test against it. Set `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN`.
-- [ ] **DEP-4 (P0)** Set `NEXT_PUBLIC_API_URL` on the web project before building.
+- [x] **DEP-4 (P0)** Web calls the API on its own origin; leave `NEXT_PUBLIC_API_URL` unset on Vercel.
 - [ ] **DEP-5 (P0)** Check every workflow on the live site.
 
 ## 9. Repo quality & docs
@@ -171,4 +171,5 @@ Two Vercel projects from this repo: `apps/web` and `apps/api`.
 
 - 2026-12-17: lint, typecheck, build and 31 of 31 API tests passed.
 - Tests run in-process against a temporary database.
-- Not yet tested: a real Turso database, a Vercel deployment.
+- `vercel build` passed and the built API ran locally behind the same rewrites.
+- Not yet tested: a real Turso database, a live Vercel deployment.

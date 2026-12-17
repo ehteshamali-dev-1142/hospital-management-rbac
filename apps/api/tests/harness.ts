@@ -14,7 +14,7 @@ export async function startTestApi() {
   process.env.TURSO_AUTH_TOKEN = "";
   process.env.CORS_ORIGIN = "http://localhost:3000";
 
-  const { createApp } = await import("../src/app.js");
+  const { createApp } = await import("../src/create-app.js");
   const { client } = await import("../src/db/client.js");
   const { migrate } = await import("../src/db/schema.js");
   const { seedIfEmpty } = await import("../src/db/seed.js");
