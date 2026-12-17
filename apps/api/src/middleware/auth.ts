@@ -1,5 +1,5 @@
-﻿import type { Context, Next } from "hono";
-import { db } from "../db/turbodb/store.js";
+import type { Context, Next } from "hono";
+import { users } from "../db/repository.js";
 import type { AppEnv } from "./rbac.js";
 
 export async function authMiddleware(c: Context<AppEnv>, next: Next) {
@@ -14,7 +14,7 @@ export async function authMiddleware(c: Context<AppEnv>, next: Next) {
     );
   }
 
-  const user = db.data.users.find((u) => u.id === userId);
+  const user = await users.find(userId);
   if (!user) {
     return c.json({ error: "Unauthorized", reason: `Unknown user id: ${userId}` }, 401);
   }

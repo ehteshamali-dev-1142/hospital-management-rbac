@@ -1,5 +1,5 @@
-﻿import type { AuthUser, Encounter, Order, Patient, Claim } from "@hms/shared-types";
-import { db } from "./turbodb/store.js";
+import type { AuthUser, Encounter, Order, Patient, Claim } from "@hms/shared-types";
+import { client } from "./client.js";
 
 export const DEMO_USERS: AuthUser[] = [
   { id: "u-front", email: "frontdesk@hms.local", name: "Maya Lin", role: "FRONT_DESK", department: "FRONT_DESK" },
@@ -12,8 +12,9 @@ export const DEMO_USERS: AuthUser[] = [
   { id: "u-sysadmin", email: "admin@hms.local", name: "Elena Vance", role: "SYSTEM_ADMIN", department: "ADMIN" },
 ];
 
-export function seedIfEmpty() {
-  if (db.data.users.length > 0) return;
+export async function seedIfEmpty() {
+  const { rows } = await client.execute("SELECT COUNT(*) AS total FROM users");
+  if (Number(rows[0].total) > 0) return;
 
   const now = new Date().toISOString();
   const patients: Patient[] = [
@@ -95,13 +96,45 @@ export function seedIfEmpty() {
     },
   ];
 
-  db.reset({
-    users: DEMO_USERS,
-    patients,
-    triageRecords: [],
-    encounters,
-    orders,
-    claims,
-    auditLogs: [],
-  });
+  // One transaction, so a failed seed leaves nothing half-written.
+  await client.batch(
+    [
+      ...DEMO_USERS.map((u) => ({
+        sql: "INSERT OR IGNORE INTO users (id, email, name, role, department) VALUES (?, ?, ?, ?, ?)",
+        args: [u.id, u.email, u.name, u.role, u.department],
+      })),
+      ...patients.map((p) => ({
+        sql: `INSERT OR IGNORE INTO patients
+                (id, mrn, first_name, last_name, dob, phone, insurance_provider, policy_number, allergies, created_at)
+              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        args: [
+          p.id, p.mrn, p.firstName, p.lastName, p.dob, p.phone,
+          p.insuranceProvider ?? null, p.policyNumber ?? null,
+          JSON.stringify(p.allergies), p.createdAt,
+        ],
+      })),
+      ...encounters.map((e) => ({
+        sql: `INSERT OR IGNORE INTO encounters
+                (id, patient_id, department, assigned_physician_id, status, notes, diagnosis_codes, created_at, updated_at)
+              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        args: [
+          e.id, e.patientId, e.department, e.assignedPhysicianId ?? null, e.status,
+          e.notes, JSON.stringify(e.diagnosisCodes), e.createdAt, e.updatedAt,
+        ],
+      })),
+      ...orders.map((o) => ({
+        sql: `INSERT OR IGNORE INTO orders
+                (id, encounter_id, patient_id, type, details, status, ordered_by, created_at, updated_at)
+              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        args: [o.id, o.encounterId, o.patientId, o.type, o.details, o.status, o.orderedBy, o.createdAt, o.updatedAt],
+      })),
+      ...claims.map((c) => ({
+        sql: `INSERT OR IGNORE INTO claims
+                (id, encounter_id, patient_id, amount_cents, status, payer, created_at, updated_at)
+              VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        args: [c.id, c.encounterId, c.patientId, c.amountCents, c.status, c.payer, c.createdAt, c.updatedAt],
+      })),
+    ],
+    "write"
+  );
 }

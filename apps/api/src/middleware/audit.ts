@@ -1,6 +1,6 @@
-﻿import crypto from "node:crypto";
+import crypto from "node:crypto";
 import type { Context, Next } from "hono";
-import { db } from "../db/turbodb/store.js";
+import { auditLogs } from "../db/repository.js";
 import type { AppEnv } from "./rbac.js";
 
 export async function auditMiddleware(c: Context<AppEnv>, next: Next) {
@@ -10,7 +10,7 @@ export async function auditMiddleware(c: Context<AppEnv>, next: Next) {
   if (!user) return;
 
   const status = c.res.status;
-  db.appendAudit({
+  await auditLogs.append({
     id: crypto.randomUUID(),
     actorId: user.id,
     actorRole: user.role,

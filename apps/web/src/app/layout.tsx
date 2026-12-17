@@ -1,24 +1,20 @@
 import type { Metadata } from "next";
-import type { ReactNode } from "react";
+import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "ClinicalOps HMS — Multi-Department RBAC Workbench",
+  title: "ClinicalOps HMS — Hospital Operations & RBAC Workbench",
   description:
-    "Full-stack Hospital Management System workbench demonstrating RBAC, department scoping, state machines, and audit trails.",
+    "Multi-department Hospital Management System featuring server-enforced RBAC, clinical state machines, and immutable audit logging.",
 };
 
-export default function RootLayout({ children }: { children: ReactNode }) {
+export default function RootLayout({
+  children,
+}: Readonly<{
+  children: React.ReactNode;
+}>) {
   return (
-    <html lang="en">
-      <body
-        style={{
-          margin: 0,
-          fontFamily:
-            'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
-          backgroundColor: "#0b1020",
-          color: "#e6edf3",
-        }}
-      >
+    <html lang="en" className="dark">
+      <body className="min-h-screen bg-slate-950 text-slate-100 antialiased selection:bg-sky-500/30 selection:text-sky-200">
         {children}
       </body>
     </html>

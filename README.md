@@ -15,7 +15,13 @@ hospital-management-rbac/
 │   └── web/                  # Next.js 15 App Router workbench (:3000) & persona switcher
 ├── packages/
 │   └── shared-types/         # Shared Zod schemas, TypeScript domain types & role/action contracts
-├── data/
-│   └── turbodb/
-│       └── hms-store.json    # Local JSON-backed persistence store with seeded clinical records
 └── package.json              # npm workspaces root configuration & scripts
+```
+
+## Database
+
+The API stores data in [Turso](https://turso.tech) (libSQL). Copy `.env.example` to `.env` and set
+`TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN`. Tables are created and demo data is seeded on first start.
+With both left empty, development uses a local file at `apps/api/data/local.db`.
+
+> `npm run test:api` calls the running API and writes to whichever database it uses. Do not point it at real data.

@@ -1,4 +1,4 @@
-﻿import crypto from "node:crypto";
+import crypto from "node:crypto";
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { serve } from "@hono/node-server";
@@ -10,7 +10,9 @@ import {
   OrderStatusSchema,
 } from "@hms/shared-types";
 import { env } from "./config/env.js";
-import { db } from "./db/turbodb/store.js";
+import { isLocalDatabase } from "./db/client.js";
+import { auditLogs, claims, encounters, orders, patients, users } from "./db/repository.js";
+import { migrate } from "./db/schema.js";
 import { seedIfEmpty } from "./db/seed.js";
 import { authMiddleware } from "./middleware/auth.js";
 import { auditMiddleware } from "./middleware/audit.js";
@@ -22,20 +24,23 @@ import {
   canTransition,
 } from "./shared/state-machines.js";
 
-seedIfEmpty();
-
 const app = new Hono<AppEnv>();
 
 app.use("/*", cors());
+
+app.onError((err, c) => {
+  console.error(err);
+  return c.json({ error: "Internal server error" }, 500);
+});
+
+const conflict = { error: "Record was changed by another request. Refresh and try again." };
 
 // Public routes
 app.get("/health", (c) =>
   c.json({ status: "ok", service: "hms-api", timestamp: new Date().toISOString() })
 );
 
-app.get("/api/auth/personas", (c) =>
-  c.json({ users: db.data.users })
-);
+app.get("/api/auth/personas", async (c) => c.json({ users: await users.list() }));
 
 // Protected API routes (Auth + Audit)
 const api = new Hono<AppEnv>();
@@ -44,8 +49,8 @@ api.use("/*", authMiddleware, auditMiddleware);
 api.get("/me", (c) => c.json({ user: c.get("user") }));
 
 // --- Patients ---
-api.get("/patients", requirePermission("patient:read"), (c) =>
-  c.json({ patients: db.data.patients })
+api.get("/patients", requirePermission("patient:read"), async (c) =>
+  c.json({ patients: await patients.list() })
 );
 
 api.post("/patients", requirePermission("patient:create"), async (c) => {
@@ -61,20 +66,21 @@ api.post("/patients", requirePermission("patient:create"), async (c) => {
   const parsed = schema.safeParse(await c.req.json());
   if (!parsed.success) return c.json({ error: parsed.error.flatten() }, 400);
 
-  const patient = {
-    id: `p-${crypto.randomUUID().slice(0, 8)}`,
-    mrn: `MRN-2026-${Math.floor(1000 + Math.random() * 9000)}`,
-    ...parsed.data,
-    createdAt: new Date().toISOString(),
-  };
-  db.data.patients.unshift(patient);
-  db.save();
-  return c.json({ patient }, 201);
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const patient = {
+      id: `p-${crypto.randomUUID().slice(0, 8)}`,
+      mrn: `MRN-2026-${Math.floor(1000 + Math.random() * 9000)}`,
+      ...parsed.data,
+      createdAt: new Date().toISOString(),
+    };
+    if (await patients.insert(patient)) return c.json({ patient }, 201);
+  }
+  return c.json({ error: "Could not allocate a unique MRN. Try again." }, 409);
 });
 
 // --- Encounters ---
-api.get("/encounters", requirePermission("encounter:read"), (c) =>
-  c.json({ encounters: db.data.encounters })
+api.get("/encounters", requirePermission("encounter:read"), async (c) =>
+  c.json({ encounters: await encounters.list() })
 );
 
 api.post("/encounters", requirePermission("encounter:create"), async (c) => {
@@ -86,8 +92,7 @@ api.post("/encounters", requirePermission("encounter:create"), async (c) => {
   const parsed = schema.safeParse(await c.req.json());
   if (!parsed.success) return c.json({ error: parsed.error.flatten() }, 400);
 
-  const patientExists = db.data.patients.some((p) => p.id === parsed.data.patientId);
-  if (!patientExists) return c.json({ error: "Patient not found" }, 404);
+  if (!(await patients.find(parsed.data.patientId))) return c.json({ error: "Patient not found" }, 404);
 
   const now = new Date().toISOString();
   const encounter = {
@@ -100,8 +105,7 @@ api.post("/encounters", requirePermission("encounter:create"), async (c) => {
     createdAt: now,
     updatedAt: now,
   };
-  db.data.encounters.unshift(encounter);
-  db.save();
+  await encounters.insert(encounter);
   return c.json({ encounter }, 201);
 });
 
@@ -109,8 +113,8 @@ api.patch(
   "/encounters/:id/status",
   requirePermission("encounter:update"),
   async (c) => {
-    const id = c.req.param("id");
-    const encounter = db.data.encounters.find((e) => e.id === id);
+    const id = c.req.param("id") ?? "";
+    const encounter = await encounters.find(id);
     if (!encounter) return c.json({ error: "Encounter not found" }, 404);
 
     const parsed = z.object({ status: EncounterStatusSchema }).safeParse(await c.req.json());
@@ -127,26 +131,25 @@ api.patch(
       );
     }
 
-    encounter.status = parsed.data.status;
-    encounter.updatedAt = new Date().toISOString();
-    db.save();
-    return c.json({ encounter });
+    const updated = await encounters.updateStatus(id, encounter.status, parsed.data.status);
+    if (!updated) return c.json(conflict, 409);
+    return c.json({ encounter: updated });
   }
 );
 
 // --- Orders (Lab / Imaging / Pharmacy) ---
-api.get("/orders", requirePermission("order:read"), (c) =>
-  c.json({ orders: db.data.orders })
+api.get("/orders", requirePermission("order:read"), async (c) =>
+  c.json({ orders: await orders.list() })
 );
 
 api.patch(
   "/orders/:id/fulfill",
-  requirePermission("order:lab:fulfill", (c) => {
-    const order = db.data.orders.find((o) => o.id === c.req.param("id"));
+  requirePermission("order:lab:fulfill", async (c) => {
+    const order = await orders.find(c.req.param("id") ?? "");
     return { orderType: order?.type };
   }),
   async (c) => {
-    const order = db.data.orders.find((o) => o.id === c.req.param("id"));
+    const order = await orders.find(c.req.param("id") ?? "");
     if (!order) return c.json({ error: "Order not found" }, 404);
 
     const parsed = z
@@ -161,23 +164,26 @@ api.patch(
       return c.json({ error: "Invalid order state transition" }, 409);
     }
 
-    order.status = parsed.data.status;
-    order.resultOrDispenseNote = parsed.data.resultOrDispenseNote;
-    order.fulfilledBy = c.get("user").id;
-    order.updatedAt = new Date().toISOString();
-    db.save();
-    return c.json({ order });
+    const updated = await orders.fulfill(
+      order.id,
+      order.status,
+      parsed.data.status,
+      parsed.data.resultOrDispenseNote,
+      c.get("user").id
+    );
+    if (!updated) return c.json(conflict, 409);
+    return c.json({ order: updated });
   }
 );
 
 api.patch(
   "/orders/:id/dispense",
-  requirePermission("order:rx:dispense", (c) => {
-    const order = db.data.orders.find((o) => o.id === c.req.param("id"));
+  requirePermission("order:rx:dispense", async (c) => {
+    const order = await orders.find(c.req.param("id") ?? "");
     return { orderType: order?.type };
   }),
   async (c) => {
-    const order = db.data.orders.find((o) => o.id === c.req.param("id"));
+    const order = await orders.find(c.req.param("id") ?? "");
     if (!order) return c.json({ error: "Order not found" }, 404);
 
     const parsed = z
@@ -189,25 +195,28 @@ api.patch(
       return c.json({ error: "Invalid order state transition" }, 409);
     }
 
-    order.status = "COMPLETED";
-    order.resultOrDispenseNote = parsed.data.resultOrDispenseNote;
-    order.fulfilledBy = c.get("user").id;
-    order.updatedAt = new Date().toISOString();
-    db.save();
-    return c.json({ order });
+    const updated = await orders.fulfill(
+      order.id,
+      order.status,
+      "COMPLETED",
+      parsed.data.resultOrDispenseNote,
+      c.get("user").id
+    );
+    if (!updated) return c.json(conflict, 409);
+    return c.json({ order: updated });
   }
 );
 
 // --- Billing & Claims ---
-api.get("/claims", requirePermission("billing:read"), (c) =>
-  c.json({ claims: db.data.claims })
+api.get("/claims", requirePermission("billing:read"), async (c) =>
+  c.json({ claims: await claims.list() })
 );
 
 api.patch(
   "/claims/:id/status",
   requirePermission("billing:update_status"),
   async (c) => {
-    const claim = db.data.claims.find((cl) => cl.id === c.req.param("id"));
+    const claim = await claims.find(c.req.param("id") ?? "");
     if (!claim) return c.json({ error: "Claim not found" }, 404);
 
     const parsed = z.object({ status: ClaimStatusSchema }).safeParse(await c.req.json());
@@ -224,20 +233,33 @@ api.patch(
       );
     }
 
-    claim.status = parsed.data.status;
-    claim.updatedAt = new Date().toISOString();
-    db.save();
-    return c.json({ claim });
+    const updated = await claims.updateStatus(claim.id, claim.status, parsed.data.status);
+    if (!updated) return c.json(conflict, 409);
+    return c.json({ claim: updated });
   }
 );
 
 // --- Audit Logs ---
-api.get("/audit", requirePermission("audit:read"), (c) =>
-  c.json({ auditLogs: db.data.auditLogs.slice(0, 100) })
+api.get("/audit", requirePermission("audit:read"), async (c) =>
+  c.json({ auditLogs: await auditLogs.latest(100) })
 );
 
 app.route("/api", api);
 
-serve({ fetch: app.fetch, port: env.PORT }, (info) => {
-  console.log(`HMS Hono API running at http://localhost:${info.port}`);
+async function main() {
+  await migrate();
+  await seedIfEmpty();
+  serve({ fetch: app.fetch, port: env.PORT }, (info) => {
+    console.log(`HMS Hono API running at http://localhost:${info.port}`);
+    console.log(
+      isLocalDatabase
+        ? "Database: local file (set TURSO_DATABASE_URL to use Turso)"
+        : "Database: Turso"
+    );
+  });
+}
+
+main().catch((err) => {
+  console.error("Failed to start the HMS API:", err);
+  process.exit(1);
 });
