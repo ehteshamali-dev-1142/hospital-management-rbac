@@ -14,5 +14,11 @@ export function useRequestLog() {
 
   const dismissRejection = useCallback(() => setRejection(null), []);
 
-  return { lastEvent, rejection, record, dismissRejection };
+  /** Forgets both, so one persona's records are never shown to the next. */
+  const reset = useCallback(() => {
+    setLastEvent(null);
+    setRejection(null);
+  }, []);
+
+  return { lastEvent, rejection, record, dismissRejection, reset };
 }

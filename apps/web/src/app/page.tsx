@@ -9,10 +9,12 @@ import { KpiStrip, RejectionBanner } from "@/components/Overview";
 import { PatientRegistry } from "@/components/PatientRegistry";
 import { RequestInspector } from "@/components/RequestInspector";
 import { useWorkbench } from "@/hooks/useWorkbench";
+import { can } from "@/lib/access";
 
 export default function HospitalWorkbenchPage() {
   const wb = useWorkbench();
   const role = wb.activeUser?.role;
+  const showOrders = can(role, "order:read");
 
   return (
     <div className="min-h-screen">
@@ -32,7 +34,7 @@ export default function HospitalWorkbenchPage() {
         <KpiStrip
           patients={wb.patients}
           encounters={wb.encounters}
-          orders={wb.orders}
+          orders={showOrders ? wb.orders : null}
           lastEvent={wb.lastEvent}
         />
 
@@ -57,13 +59,15 @@ export default function HospitalWorkbenchPage() {
                   busy={wb.isSubmitting}
                   onUpdate={wb.updateEncounter}
                 />
-                <OrderBoard
-                  orders={wb.orders}
-                  patients={wb.patients.items}
-                  role={role}
-                  busy={wb.isSubmitting}
-                  onComplete={wb.completeOrder}
-                />
+                {showOrders && (
+                  <OrderBoard
+                    orders={wb.orders}
+                    patients={wb.patients.items}
+                    role={role}
+                    busy={wb.isSubmitting}
+                    onComplete={wb.completeOrder}
+                  />
+                )}
               </div>
             </div>
           )}

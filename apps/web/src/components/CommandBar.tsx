@@ -1,5 +1,6 @@
 import type { AuthUser } from "@hms/shared-types";
 import type { WorkspaceTab } from "@/hooks/types";
+import { canOpenTab } from "@/lib/access";
 import { formatLabel } from "@/lib/format";
 import { ThemeToggle } from "./ThemeToggle";
 
@@ -62,7 +63,7 @@ export function CommandBar({
 
       <div className="mx-auto flex max-w-7xl flex-col gap-x-4 px-4 sm:px-6 md:flex-row md:items-center md:justify-between">
         <nav className="flex gap-6 overflow-x-auto" aria-label="Workspace sections">
-          {TABS.map((t) => (
+          {TABS.filter((t) => canOpenTab(activeUser?.role, t.id)).map((t) => (
             <button
               key={t.id}
               type="button"

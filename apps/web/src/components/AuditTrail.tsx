@@ -40,7 +40,6 @@ export function AuditTrail({ auditLogs }: { auditLogs: Resource<AuditLog> }) {
       />
       <ResourceView
         resource={auditLogs}
-        restricted="Only department admins and system admins can read the audit trail."
         empty="No audit entries yet"
       >
         <ul className="max-h-[36rem] overflow-y-auto">

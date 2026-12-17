@@ -86,7 +86,7 @@ Files: `apps/web/src/components/OrderBoard.tsx`, `apps/api/src/routes/orders.ts`
 ### Left
 - [ ] **ORD-1 (P1)** `POST /api/orders` and a form for physicians (type, details, encounter).
   Done when: a physician can create Lab and Rx orders, other roles get 403, and tests cover both.
-- [ ] **ORD-2 (P2)** Label or disable action buttons for roles that will get 403.
+- [x] **ORD-2 (P2)** Hide tabs, panels and action buttons a role cannot use.
 - [ ] **ORD-3 (P2)** Filter by type and status.
 
 ## 4. Billing & claims
@@ -98,7 +98,7 @@ Current states: `DRAFT -> SUBMITTED -> PAID | DENIED`, `DENIED -> DRAFT`. There 
 ### Done
 - [x] Amount, payer, status, patient and encounter reference
 - [x] State changes limited to billing roles, 409 on illegal moves
-- [x] 403 state for other roles
+- [x] Billing tab hidden from roles without `billing:read`
 
 ### Left
 - [ ] **BIL-1 (P1)** Buttons for allowed actions (Submit, Mark paid, Mark denied, Reopen).

@@ -1,8 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import type { CreatePatientRequest, Role } from "@hms/shared-types";
-import { RoleHint } from "./ui";
+import type { CreatePatientRequest } from "@hms/shared-types";
 
 const EMPTY_FORM = {
   firstName: "",
@@ -34,7 +33,6 @@ const FIELDS: {
 export function RegistrationForm({
   id,
   open,
-  role,
   busy,
   onRegister,
   onInvalid,
@@ -42,7 +40,6 @@ export function RegistrationForm({
 }: {
   id: string;
   open: boolean;
-  role?: Role;
   busy: boolean;
   onRegister: (patient: CreatePatientRequest) => Promise<boolean>;
   onInvalid: (action: string, summary: string) => void;
@@ -74,9 +71,6 @@ export function RegistrationForm({
 
   return (
     <form id={id} onSubmit={submit} noValidate hidden={!open} className="row space-y-3 bg-raised/50">
-      <RoleHint role={role} actions={["patient:create"]}>
-        Your role does not usually register patients. You can still submit; the server decides.
-      </RoleHint>
       <div className="grid grid-cols-2 gap-3">
         {FIELDS.map((f) => (
           <label key={f.name} className={`min-w-0 text-[13px] text-fg-2 ${f.wide ? "col-span-2" : ""}`}>

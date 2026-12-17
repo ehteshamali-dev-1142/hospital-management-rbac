@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { AuthUser } from "@hms/shared-types";
+import { canOpenTab } from "@/lib/access";
 import { hmsApi } from "@/lib/api-client";
 import type { NewEvent, WorkspaceTab } from "./types";
 import { useRecordActions } from "./useRecordActions";
@@ -17,7 +18,7 @@ export function useWorkbench() {
   const [tab, setTab] = useState<WorkspaceTab>("clinical");
   const personasRef = useRef<AuthUser[]>([]);
 
-  const { lastEvent, rejection, record: log, dismissRejection } = useRequestLog();
+  const { lastEvent, rejection, record: log, dismissRejection, reset } = useRequestLog();
 
   const record = useCallback(
     (actorId: string, event: NewEvent) => {
@@ -29,6 +30,7 @@ export function useWorkbench() {
 
   const data = useWorkspaceData(record);
   const { load, clear } = data;
+  const roleOf = useCallback((id: string) => personasRef.current.find((p) => p.id === id)?.role, []);
 
   const connect = useCallback(
     async (actorId: string, view: WorkspaceTab) => {
@@ -43,22 +45,25 @@ export function useWorkbench() {
           setUserId(actorId);
         }
       }
-      await load(actorId, view, true);
+      await load(actorId, roleOf(actorId), view, true);
     },
-    [load]
+    [load, roleOf]
   );
 
   useEffect(() => {
     void connect(DEFAULT_PERSONA, "clinical");
   }, [connect]);
 
-  const actions = useRecordActions(userId, record, () => load(userId, tab, false));
+  const actions = useRecordActions(userId, record, () => load(userId, roleOf(userId), tab, false));
 
   const switchPersona = (nextId: string) => {
+    const role = roleOf(nextId);
+    const nextTab = canOpenTab(role, tab) ? tab : "clinical";
     setUserId(nextId);
+    setTab(nextTab);
     clear("all");
-    dismissRejection();
-    void load(nextId, tab, true);
+    reset();
+    void load(nextId, role, nextTab, true);
   };
 
   const openTab = (next: WorkspaceTab) => {
@@ -66,7 +71,7 @@ export function useWorkbench() {
     dismissRejection();
     if (next !== "clinical") {
       clear(next);
-      void load(userId, next, true);
+      void load(userId, roleOf(userId), next, true);
     }
   };
 

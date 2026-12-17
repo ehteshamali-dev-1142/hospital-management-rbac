@@ -1,12 +1,5 @@
 import type { ReactNode } from "react";
-import {
-  hasPermission,
-  type Action,
-  type ClaimStatus,
-  type EncounterStatus,
-  type OrderStatus,
-  type Role,
-} from "@hms/shared-types";
+import type { ClaimStatus, EncounterStatus, OrderStatus } from "@hms/shared-types";
 import type { Resource } from "@/hooks/types";
 import { formatLabel, statusColor } from "@/lib/format";
 
@@ -28,41 +21,16 @@ export function SectionHeader({ title, aside }: { title: string; aside?: ReactNo
   );
 }
 
-/** Non-blocking: the control stays usable and the server makes the decision. */
-export function RoleHint({
-  role,
-  actions,
-  children,
-}: {
-  role?: Role;
-  /** The hint shows only when the role has none of these. */
-  actions: Action[];
-  children: ReactNode;
-}) {
-  if (!role || actions.some((action) => hasPermission(role, action))) return null;
-  return <p className="text-[13px] text-warn">{children}</p>;
-}
-
-/** Renders loading, restricted, failed and empty states; otherwise the children. */
+/** Renders loading, failed and empty states; otherwise the children. */
 export function ResourceView<T>({
   resource,
-  restricted,
   empty,
   children,
 }: {
   resource: Resource<T>;
-  restricted: string;
   empty: string;
   children: ReactNode;
 }) {
-  if (resource.state === "forbidden") {
-    return (
-      <div role="status" className="row">
-        <p className="text-sm font-medium text-warn">403 · Access restricted</p>
-        <p className="mt-1 text-sm text-fg-2">{restricted}</p>
-      </div>
-    );
-  }
   const message =
     resource.state === "loading"
       ? "Loading"

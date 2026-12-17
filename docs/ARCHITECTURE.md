@@ -36,7 +36,7 @@
 
 **Authentication and authorization are separate.** `authenticate` turns a request into a user. `requirePermission` asks `policy.ts` whether that user may act. Replacing demo sign-in with real tokens changes only the first.
 
-**The server is the only enforcement point.** The workbench shows hints from the same permission table but leaves controls usable, so a reviewer can watch the API refuse.
+**The server is the only enforcement point.** The workbench reads the same permission table (`apps/web/src/lib/access.ts`) to hide tabs, panels and buttons a role cannot use, and does not request data it would be refused. That is convenience, not security: a direct call still gets a 403 and a `DENY` audit entry.
 
 **Some rules depend on the record.** A lab technician cannot fulfill a prescription. `requirePermission` can load the order type before deciding.
 

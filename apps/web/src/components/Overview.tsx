@@ -20,13 +20,16 @@ export function KpiStrip({
 }: {
   patients: Resource<Patient>;
   encounters: Resource<Encounter>;
-  orders: Resource<Order>;
+  /** Null when the role cannot read orders. */
+  orders: Resource<Order> | null;
   lastEvent: RequestEvent | null;
 }) {
   const figures = [
     { label: "Registered patients", value: count(patients) },
     { label: "Active encounters", value: count(encounters, (e) => isOpenStatus(ENCOUNTER_TRANSITIONS, e.status)) },
-    { label: "Pending lab & Rx orders", value: count(orders, (o) => isOpenStatus(ORDER_TRANSITIONS, o.status)) },
+    ...(orders
+      ? [{ label: "Pending lab & Rx orders", value: count(orders, (o) => isOpenStatus(ORDER_TRANSITIONS, o.status)) }]
+      : []),
   ];
 
   return (

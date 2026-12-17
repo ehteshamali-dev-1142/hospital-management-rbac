@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState } from "react";
-import type { AuditLog, Claim, Encounter, Order, Patient } from "@hms/shared-types";
+import type { AuditLog, Claim, Encounter, Order, Patient, Role } from "@hms/shared-types";
+import { can, canOpenTab } from "@/lib/access";
 import { describeError, hmsApi, type ApiResult } from "@/lib/api-client";
 import type { NewEvent, Resource, WorkspaceTab } from "./types";
 
@@ -9,7 +10,7 @@ function loading<T>(): Resource<T> {
 
 function toResource<D, T>(res: ApiResult<D>, pick: (data: D) => T[]): Resource<T> {
   if (res.ok && res.data) return { state: "ready", items: pick(res.data) };
-  return { state: res.status === 403 ? "forbidden" : "error", items: [] };
+  return { state: "error", items: [] };
 }
 
 /** The records the current persona can see. */
@@ -26,27 +27,29 @@ export function useWorkspaceData(report: (actorId: string, event: NewEvent) => v
   const loadSequence = useRef(0);
 
   /**
-   * Loads the clinical data plus whatever the open tab needs. Claims and audit
-   * are fetched only when viewed, so switching persona does not fill the audit
-   * trail with denials for screens nobody opened.
+   * Loads what this role can read and the open tab needs, and nothing else, so
+   * the screen never causes a denial. Claims and audit are fetched only when
+   * viewed. With no role yet (personas failed to load) patients and encounters
+   * are still requested, so the failure is reported.
    */
   const load = useCallback(
-    async (actorId: string, view: WorkspaceTab, announce: boolean) => {
+    async (actorId: string, role: Role | undefined, view: WorkspaceTab, announce: boolean) => {
       const sequence = ++loadSequence.current;
       setIsLoading(true);
+      const allowed = canOpenTab(role, view);
 
       const [pat, enc, ord, clm, aud] = await Promise.all([
         hmsApi.getPatients(actorId),
         hmsApi.getEncounters(actorId),
-        hmsApi.getOrders(actorId),
-        view === "billing" ? hmsApi.getClaims(actorId) : null,
-        view === "audit" ? hmsApi.getAuditLogs(actorId) : null,
+        can(role, "order:read") ? hmsApi.getOrders(actorId) : null,
+        view === "billing" && allowed ? hmsApi.getClaims(actorId) : null,
+        view === "audit" && allowed ? hmsApi.getAuditLogs(actorId) : null,
       ]);
       if (sequence !== loadSequence.current) return;
 
       setPatients(toResource(pat, (d) => d.patients));
       setEncounters(toResource(enc, (d) => d.encounters));
-      setOrders(toResource(ord, (d) => d.orders));
+      if (ord) setOrders(toResource(ord, (d) => d.orders));
       if (clm) setClaims(toResource(clm, (d) => d.claims));
       if (aud) setAuditLogs(toResource(aud, (d) => d.auditLogs));
       setIsLoading(false);
@@ -54,9 +57,7 @@ export function useWorkspaceData(report: (actorId: string, event: NewEvent) => v
       if (!announce) return;
       const results = { patients: pat, encounters: enc, orders: ord, claims: clm, audit: aud };
       const entries = Object.entries(results).flatMap(([name, res]) => (res ? [[name, res] as const] : []));
-      // A 403 on a read is a normal role boundary, shown inside that panel.
-      // Only real failures raise the banner.
-      const failure = entries.find(([, res]) => !res.ok && res.status !== 403)?.[1];
+      const failure = entries.find(([, res]) => !res.ok)?.[1];
       report(actorId, {
         action: "GET workspace data",
         status: failure ? failure.status : pat.status,

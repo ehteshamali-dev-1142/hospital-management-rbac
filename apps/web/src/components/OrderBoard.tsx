@@ -4,8 +4,9 @@ import { useState } from "react";
 import { ORDER_TRANSITIONS, isOpenStatus } from "@hms/shared-types";
 import type { Order, OrderType, Patient, Role } from "@hms/shared-types";
 import type { Resource } from "@/hooks/types";
+import { canCompleteOrder } from "@/lib/access";
 import { PatientLine } from "./PatientLine";
-import { ResourceView, RoleHint, SectionHeader, Status } from "./ui";
+import { ResourceView, SectionHeader, Status } from "./ui";
 
 const ACTION_LABELS: Record<OrderType, string> = {
   RX: "Dispense Rx",
@@ -38,15 +39,8 @@ export function OrderBoard({
 
   return (
     <section className="panel overflow-hidden">
-      <SectionHeader
-        title="Orders · Lab & pharmacy"
-        aside={
-          <RoleHint role={role} actions={["order:rx:dispense", "order:lab:fulfill"]}>
-            View only for your role
-          </RoleHint>
-        }
-      />
-      <ResourceView resource={orders} restricted="This role cannot view lab or pharmacy orders." empty="No orders yet">
+      <SectionHeader title="Orders · Lab & pharmacy" />
+      <ResourceView resource={orders} empty="No orders yet">
         <ul>
           {orders.items.map((order) => {
             const open = isOpenStatus(ORDER_TRANSITIONS, order.status);
@@ -66,7 +60,7 @@ export function OrderBoard({
                     {order.resultOrDispenseNote}
                   </p>
                 )}
-                {open && (
+                {open && canCompleteOrder(role, order.type) && (
                   <div className="flex flex-col gap-2 sm:flex-row">
                     <input
                       value={notes[order.id] ?? ""}

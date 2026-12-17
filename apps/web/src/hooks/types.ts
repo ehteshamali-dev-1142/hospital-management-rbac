@@ -2,7 +2,7 @@ export type WorkspaceTab = "clinical" | "billing" | "audit";
 
 /** A list fetched from the API, and why it is empty if it is. */
 export interface Resource<T> {
-  state: "loading" | "ready" | "forbidden" | "error";
+  state: "loading" | "ready" | "error";
   items: T[];
 }
 

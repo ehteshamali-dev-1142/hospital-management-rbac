@@ -3,10 +3,11 @@
 import { CLAIM_TRANSITIONS, ClaimStatusSchema } from "@hms/shared-types";
 import type { Claim, ClaimStatus, Patient, Role } from "@hms/shared-types";
 import type { Resource } from "@/hooks/types";
+import { can } from "@/lib/access";
 import { formatMoney } from "@/lib/format";
 import { PatientLine } from "./PatientLine";
 import { TransitionControl } from "./TransitionControl";
-import { ResourceView, RoleHint, SectionHeader, Status } from "./ui";
+import { ResourceView, SectionHeader, Status } from "./ui";
 
 export function ClaimsPanel({
   claims,
@@ -23,19 +24,9 @@ export function ClaimsPanel({
 }) {
   return (
     <section className="panel overflow-hidden">
-      <SectionHeader
-        title="Billing & claims"
-        aside={
-          claims.state === "ready" && (
-            <RoleHint role={role} actions={["billing:update_status"]}>
-              View only for your role
-            </RoleHint>
-          )
-        }
-      />
+      <SectionHeader title="Billing & claims" />
       <ResourceView
         resource={claims}
-        restricted="This role cannot view insurance claims. Switch to a billing specialist to manage them."
         empty="No claims yet"
       >
         <ul>
@@ -51,15 +42,17 @@ export function ClaimsPanel({
                     {claim.payer} · Claim {claim.id} · Encounter {claim.encounterId}
                   </p>
                 </div>
-                <TransitionControl
-                  machine={CLAIM_TRANSITIONS}
-                  states={ClaimStatusSchema.options}
-                  current={claim.status}
-                  label={`Target status for claim ${claim.id}`}
-                  action="Update claim"
-                  busy={busy}
-                  onSubmit={(next) => onUpdate(claim.id, next)}
-                />
+                {can(role, "billing:update_status") && (
+                  <TransitionControl
+                    machine={CLAIM_TRANSITIONS}
+                    states={ClaimStatusSchema.options}
+                    current={claim.status}
+                    label={`Target status for claim ${claim.id}`}
+                    action="Update claim"
+                    busy={busy}
+                    onSubmit={(next) => onUpdate(claim.id, next)}
+                  />
+                )}
               </li>
           ))}
         </ul>

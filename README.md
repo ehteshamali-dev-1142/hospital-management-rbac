@@ -21,10 +21,14 @@ No configuration is needed: the API creates and seeds a local database on first 
 
 Things to try:
 
-1. As **Dr. Arjun Patel**, open *Billing & claims*. The API answers 403.
+1. Switch from **Dr. Arjun Patel** to **Elena Vance** (system admin). *Billing & claims* and *Audit trail* appear; switch back and they are gone.
 2. As **Hannah Brooks** (pharmacist), dispense the Azithromycin order with a note.
 3. As **Dr. Arjun Patel**, move the triaged encounter straight to *Completed*. The API answers 409 and lists what is allowed.
-4. As **Elena Vance** (system admin), open *Audit trail* and filter by *Deny*.
+4. Call the API as a role that lacks the permission, then open *Audit trail* as **Elena Vance** and filter by *Deny*:
+
+   ```bash
+   curl -i -H "x-demo-user-id: u-doc" http://localhost:4000/api/audit   # 403
+   ```
 
 ## Repository layout
 
@@ -49,7 +53,7 @@ docs/
 
 ## Roles and permissions
 
-The table lives in [`permissions.ts`](packages/shared-types/src/permissions.ts). The API enforces it and the web app reads the same copy for hints.
+The table lives in [`permissions.ts`](packages/shared-types/src/permissions.ts). The API enforces it, and the web app reads the same copy to decide which tabs, panels and buttons to show.
 
 | Persona | Role | Patients | Encounters | Orders | Claims | Audit |
 |---|---|---|---|---|---|---|
