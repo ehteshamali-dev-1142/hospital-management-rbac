@@ -1,16 +1,19 @@
 "use client";
 
 import { useState } from "react";
-import type { Order, Patient, Role } from "@hms/shared-types";
-import type { Resource } from "@/hooks/useWorkbench";
+import { ORDER_TRANSITIONS, isOpenStatus } from "@hms/shared-types";
+import type { Order, OrderType, Patient, Role } from "@hms/shared-types";
+import type { Resource } from "@/hooks/types";
 import { PatientLine } from "./PatientLine";
-import { ResourceView, RoleHint, SectionHeader, StatusBadge } from "./ui";
+import { ResourceView, RoleHint, SectionHeader, Status } from "./ui";
 
-const ACTION_LABELS: Record<Order["type"], string> = {
+const ACTION_LABELS: Record<OrderType, string> = {
   RX: "Dispense Rx",
-  LAB: "Complete Lab",
-  IMAGING: "Complete Imaging",
+  LAB: "Complete lab",
+  IMAGING: "Complete imaging",
 };
+
+const TYPE_LABELS: Record<OrderType, string> = { RX: "Pharmacy", LAB: "Lab", IMAGING: "Imaging" };
 
 export function OrderBoard({
   orders,
@@ -34,54 +37,48 @@ export function OrderBoard({
   };
 
   return (
-    <section className="panel">
+    <section className="panel overflow-hidden">
       <SectionHeader
-        title="Orders — Lab & Pharmacy"
-        description="Pharmacists dispense Rx; lab technicians complete lab and imaging"
+        title="Orders · Lab & pharmacy"
+        aside={
+          <RoleHint role={role} actions={["order:rx:dispense", "order:lab:fulfill"]}>
+            View only for your role
+          </RoleHint>
+        }
       />
-      <ResourceView
-        resource={orders}
-        restricted="This role cannot view lab or pharmacy orders."
-        empty="No orders yet."
-      >
-        <ul className="space-y-3">
+      <ResourceView resource={orders} restricted="This role cannot view lab or pharmacy orders." empty="No orders yet">
+        <ul>
           {orders.items.map((order) => {
-            const open = order.status !== "COMPLETED" && order.status !== "CANCELLED";
+            const open = isOpenStatus(ORDER_TRANSITIONS, order.status);
             return (
-              <li key={order.id} className="card space-y-2">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="badge border-indigo-500/40 bg-indigo-500/10 font-mono text-indigo-200">
-                    {order.type}
-                  </span>
-                  <span className="font-semibold text-white">{order.details}</span>
-                  <StatusBadge status={order.status} />
+              <li key={order.id} className="row space-y-3">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div>
+                    <p className="text-[15px] font-medium">{order.details}</p>
+                    <p className="text-[13px] text-fg-3">{TYPE_LABELS[order.type]} order</p>
+                  </div>
+                  <Status status={order.status} />
                 </div>
-                <PatientLine patients={patients} patientId={order.patientId} showAllergies={order.type === "RX"} />
-                <p className="text-sm text-slate-300">
-                  <span className="text-slate-500">Fulfillment note: </span>
-                  {order.resultOrDispenseNote || "None yet"}
-                </p>
+                <PatientLine patients={patients} patientId={order.patientId} />
+                {order.resultOrDispenseNote && (
+                  <p className="text-sm text-fg-2">
+                    <span className="text-fg-3">Fulfillment note: </span>
+                    {order.resultOrDispenseNote}
+                  </p>
+                )}
                 {open && (
-                  <>
-                    <div className="flex flex-col gap-2 sm:flex-row">
-                      <input
-                        value={notes[order.id] ?? ""}
-                        onChange={(e) => setNotes((prev) => ({ ...prev, [order.id]: e.target.value }))}
-                        placeholder={order.type === "RX" ? "Dispense note (required)" : "Result note (required)"}
-                        aria-label={`Note for order ${order.id}`}
-                        className="field"
-                      />
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={() => complete(order)}
-                        className={order.type === "RX" ? "btn-success" : "btn-primary"}
-                      >
-                        {ACTION_LABELS[order.type]}
-                      </button>
-                    </div>
-                    <RoleHint role={role} action={order.type === "RX" ? "order:rx:dispense" : "order:lab:fulfill"} />
-                  </>
+                  <div className="flex flex-col gap-2 sm:flex-row">
+                    <input
+                      value={notes[order.id] ?? ""}
+                      onChange={(e) => setNotes((prev) => ({ ...prev, [order.id]: e.target.value }))}
+                      placeholder={order.type === "RX" ? "Dispense note, required" : "Result note, required"}
+                      aria-label={`Note for order ${order.id}`}
+                      className="field"
+                    />
+                    <button type="button" disabled={busy} onClick={() => complete(order)} className="btn-secondary shrink-0 sm:w-40">
+                      {ACTION_LABELS[order.type]}
+                    </button>
+                  </div>
                 )}
               </li>
             );

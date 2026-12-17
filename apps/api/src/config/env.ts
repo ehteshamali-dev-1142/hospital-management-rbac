@@ -17,10 +17,21 @@ if (!TURSO_DATABASE_URL && NODE_ENV === "production") {
   throw new Error("TURSO_DATABASE_URL is required in production");
 }
 
+function corsOrigins(): string[] {
+  const configured = (process.env.CORS_ORIGIN ?? "")
+    .split(",")
+    .map((origin) => origin.trim().replace(/\/$/, ""))
+    .filter(Boolean);
+  if (configured.length) return configured;
+  if (NODE_ENV === "production") throw new Error("CORS_ORIGIN is required in production");
+  return ["http://localhost:3000", "http://127.0.0.1:3000"];
+}
+
 export const env = {
   PORT: Number(process.env.PORT ?? 4000),
   NODE_ENV,
-  AUTH_SECRET: process.env.AUTH_SECRET ?? "change-me-in-local-dev",
+  /** Browser origins allowed to call the API. */
+  CORS_ORIGINS: corsOrigins(),
   /** Falls back to a local database file until Turso credentials are set. */
   TURSO_DATABASE_URL:
     TURSO_DATABASE_URL || `file:${path.resolve(__dirname, "../../data/local.db")}`,

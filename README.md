@@ -1,27 +1,146 @@
-# ClinicalOps HMS — Multi-Department RBAC & State-Machine Workbench
+# ClinicalOps HMS
 
-A full-stack Hospital Management System (HMS) monorepo built with **Next.js (App Router)**, **Hono**, and **TypeScript + Zod** shared contracts. Designed to demonstrate server-enforced Role-Based Access Control (RBAC), clinical workflow state transitions, immutable audit logging, and multi-cloud / edge deployment readiness.
+A hospital operations workbench that shows **server-enforced role-based access control**, **guarded workflow state machines** and an **audit trail of every permission decision**.
 
-> **Disclaimer:** All clinical personas, patients, encounters, lab/pharmacy orders, and insurance claims in this repository use synthetic demo data for architectural and security demonstration purposes.
+Next.js 15 · Hono · TypeScript · Zod · Turso (libSQL)
 
----
+> **Demo project with synthetic data only.** Sign-in is a persona switcher, not real authentication. Never enter real patient information.
 
-## Monorepo Architecture
+## Try it in two minutes
 
-```text
-hospital-management-rbac/
-├── apps/
-│   ├── api/                  # Hono REST API (:4000), RBAC middleware, state guards & tests
-│   └── web/                  # Next.js 15 App Router workbench (:3000) & persona switcher
-├── packages/
-│   └── shared-types/         # Shared Zod schemas, TypeScript domain types & role/action contracts
-└── package.json              # npm workspaces root configuration & scripts
+Requires Node.js 22 or newer.
+
+```bash
+npm install
+npm run build:shared   # the API and web app import the compiled package
+npm run dev:api        # terminal 1, http://localhost:4000
+npm run dev:web        # terminal 2, http://localhost:3000
 ```
 
-## Database
+No configuration is needed: the API creates and seeds a local database on first start.
 
-The API stores data in [Turso](https://turso.tech) (libSQL). Copy `.env.example` to `.env` and set
-`TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN`. Tables are created and demo data is seeded on first start.
-With both left empty, development uses a local file at `apps/api/data/local.db`.
+Things to try:
 
-> `npm run test:api` calls the running API and writes to whichever database it uses. Do not point it at real data.
+1. As **Dr. Arjun Patel**, open *Billing & claims*. The API answers 403.
+2. As **Hannah Brooks** (pharmacist), dispense the Azithromycin order with a note.
+3. As **Dr. Arjun Patel**, move the triaged encounter straight to *Completed*. The API answers 409 and lists what is allowed.
+4. As **Elena Vance** (system admin), open *Audit trail* and filter by *Deny*.
+
+## Repository layout
+
+```text
+apps/
+  api/                 Hono REST API
+    src/routes/        One file per resource
+    src/middleware/    Authentication, RBAC, audit
+    src/policy.ts      Permission decisions
+    src/db/            libSQL client, schema, queries, seed data
+    tests/             Runs in-process against a temporary database
+  web/                 Next.js App Router workbench
+    src/components/    Panels and controls
+    src/hooks/         Data loading and actions
+packages/
+  shared-types/        Domain models, request schemas, permissions,
+                       state machines and the error shape
+docs/
+  ARCHITECTURE.md      Request flow and trade-offs
+  STATUS.md            What is done and what is left
+```
+
+## Roles and permissions
+
+The table lives in [`permissions.ts`](packages/shared-types/src/permissions.ts). The API enforces it and the web app reads the same copy for hints.
+
+| Persona | Role | Patients | Encounters | Orders | Claims | Audit |
+|---|---|---|---|---|---|---|
+| Maya Lin | Front desk | read, register | read, create | | | |
+| Jordan Reyes | Triage nurse | read | read, update | read | | |
+| Dr. Arjun Patel | Physician | read | read, create, update | read | | |
+| Hannah Brooks | Pharmacist | read | read | read, dispense Rx | | |
+| Omar Hassan | Lab technician | read | read | read, fulfill lab and imaging | | |
+| Claire Bennett | Billing | read | read | read | read, update | |
+| David Kim | Department admin | read | read | read | read | read |
+| Elena Vance | System admin | read | read | read | read | read |
+
+Some permissions are declared for planned features and have no endpoint yet (triage records, order creation, claim creation). See [STATUS.md](docs/STATUS.md).
+
+## State machines
+
+Defined once in [`state-machines.ts`](packages/shared-types/src/state-machines.ts). Any move not shown returns `409`, including staying in the same state.
+
+```text
+Encounter   CHECKED_IN ──> TRIAGED ──> IN_PROGRESS ──> COMPLETED
+                │                          ▲
+                └──────────────────────────┘
+            any open state ──> CANCELLED
+
+Order       PENDING ──> IN_PROGRESS ──> COMPLETED
+                │                           ▲
+                └───────────────────────────┘
+            any open state ──> CANCELLED
+
+Claim       DRAFT ──> SUBMITTED ──> PAID
+              ▲            └──────> DENIED
+              └──────────────────────┘
+```
+
+## API
+
+All `/api` routes except the persona list require the `x-demo-user-id` header.
+
+| Method | Path | Permission |
+|---|---|---|
+| GET | `/health` | public |
+| GET | `/api/auth/personas` | public |
+| GET | `/api/me` | any persona |
+| GET, POST | `/api/patients` | `patient:read`, `patient:create` |
+| GET, POST | `/api/encounters` | `encounter:read`, `encounter:create` |
+| PATCH | `/api/encounters/:id/status` | `encounter:update` |
+| GET | `/api/orders` | `order:read` |
+| PATCH | `/api/orders/:id/fulfill` | `order:lab:fulfill` |
+| PATCH | `/api/orders/:id/dispense` | `order:rx:dispense` |
+| GET | `/api/claims` | `billing:read` |
+| PATCH | `/api/claims/:id/status` | `billing:update_status` |
+| GET | `/api/audit` | `audit:read` |
+
+Errors always have the same shape:
+
+```json
+{ "error": { "code": "INVALID_TRANSITION", "message": "Cannot move from TRIAGED to COMPLETED. Allowed next: IN_PROGRESS, CANCELLED.", "from": "TRIAGED", "to": "COMPLETED", "allowed": ["IN_PROGRESS", "CANCELLED"] } }
+```
+
+| Status | Code |
+|---|---|
+| 400 | `VALIDATION_FAILED` |
+| 401 | `UNAUTHORIZED` |
+| 403 | `FORBIDDEN` |
+| 404 | `NOT_FOUND` |
+| 409 | `INVALID_TRANSITION`, `CONFLICT` |
+| 413 | `PAYLOAD_TOO_LARGE` |
+| 500 | `INTERNAL` |
+
+## Scripts
+
+| Command | What it does |
+|---|---|
+| `npm test` | Builds shared types, then runs the API tests. No server or database setup needed |
+| `npm run typecheck` | Type-checks all workspaces, tests included |
+| `npm run lint` | ESLint |
+| `npm run build` | Builds shared types, API and web |
+| `npm run check` | All of the above, as CI runs it |
+
+## Configuration
+
+Copy [`.env.example`](.env.example) to `.env` to use [Turso](https://turso.tech) or change ports and origins. In production the API refuses to start without `TURSO_DATABASE_URL` and `CORS_ORIGIN`.
+
+## Demo shortcuts
+
+| Here | A real system would |
+|---|---|
+| Trusts `x-demo-user-id` as identity | Verify a session or signed token |
+| Publishes the persona list | Keep the user directory private |
+| Writes audit rows after the request, to an ordinary table | Write them in the same transaction, to append-only storage |
+| No rate limiting | Limit requests per client |
+| Creates tables at startup | Run versioned migrations |
+
+More in [ARCHITECTURE.md](docs/ARCHITECTURE.md).

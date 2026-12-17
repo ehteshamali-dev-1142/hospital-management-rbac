@@ -1,61 +1,19 @@
-﻿import type { Context, Next } from "hono";
-import type { Action, AuthUser, Department } from "@hms/shared-types";
-import { evaluatePermission, type PolicyContext } from "../shared/permissions.js";
+import type { Context, MiddlewareHandler } from "hono";
+import type { Action } from "@hms/shared-types";
+import { HttpError } from "../lib/errors.js";
+import { evaluatePermission, type PolicyContext } from "../policy.js";
+import type { AppEnv } from "./types.js";
 
-export type AppEnv = {
-  Variables: {
-    user: AuthUser;
-    lastPolicyReason?: string;
-  };
-};
-
+/** Refuses the request with a 403 unless the policy allows this user the action. */
 export function requirePermission(
   action: Action,
-  getContext?: (c: Context<AppEnv>) => PolicyContext | Promise<PolicyContext>
-) {
-  return async (c: Context<AppEnv>, next: Next) => {
-    const user = c.get("user");
-    if (!user) {
-      return c.json({ error: "Unauthorized", reason: "Missing authenticated user" }, 401);
-    }
+  getContext?: (c: Context<AppEnv>) => Promise<PolicyContext>
+): MiddlewareHandler<AppEnv> {
+  return async (c, next) => {
+    const decision = evaluatePermission(c.get("user"), action, await getContext?.(c));
+    c.set("policy", { permission: action, ...decision });
 
-    const extraContext = getContext ? await getContext(c) : {};
-    const decision = evaluatePermission(user, action, extraContext);
-    c.set("lastPolicyReason", decision.reason);
-
-    if (!decision.allowed) {
-      return c.json(
-        {
-          error: "Forbidden",
-          action,
-          role: user.role,
-          department: user.department,
-          reason: decision.reason,
-        },
-        403
-      );
-    }
-
+    if (!decision.allowed) throw new HttpError("FORBIDDEN", decision.reason, { action });
     await next();
-  };
-}
-
-export function requireDepartment(...departments: Department[]) {
-  return async (c: Context<AppEnv>, next: Next) => {
-    const user = c.get("user");
-    if (!user) {
-      return c.json({ error: "Unauthorized" }, 401);
-    }
-    if (user.role === "SYSTEM_ADMIN" || departments.includes(user.department)) {
-      await next();
-      return;
-    }
-    return c.json(
-      {
-        error: "Forbidden",
-        reason: `Action restricted to departments [${departments.join(", ")}]; user is in ${user.department}`,
-      },
-      403
-    );
   };
 }

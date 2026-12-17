@@ -89,6 +89,9 @@ const toAuditLog = (r: Row): AuditLog => ({
   action: text(r, "action"),
   resourceType: text(r, "resource_type"),
   resourceId: optional(r, "resource_id"),
+  actorName: optional(r, "actor_name"),
+  permission: optional(r, "permission") as AuditLog["permission"],
+  statusCode: r.status_code == null ? undefined : Number(r.status_code),
   allowed: Number(r.allowed) === 1,
   reason: optional(r, "reason"),
   timestamp: text(r, "timestamp"),
@@ -172,11 +175,13 @@ export const auditLogs = {
   async append(log: AuditLog) {
     await client.execute({
       sql: `INSERT INTO audit_logs
-              (id, actor_id, actor_role, actor_department, action, resource_type, resource_id, allowed, reason, timestamp)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+              (id, actor_id, actor_role, actor_department, action, resource_type, resource_id, allowed, reason, timestamp,
+               actor_name, permission, status_code)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       args: [
         log.id, log.actorId, log.actorRole, log.actorDepartment, log.action, log.resourceType,
         log.resourceId ?? null, log.allowed ? 1 : 0, log.reason ?? null, log.timestamp,
+        log.actorName ?? null, log.permission ?? null, log.statusCode ?? null,
       ],
     });
   },

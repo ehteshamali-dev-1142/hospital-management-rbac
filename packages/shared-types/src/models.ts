@@ -1,5 +1,5 @@
-﻿import { z } from "zod";
-import { DepartmentSchema, RoleSchema } from "./roles";
+import { z } from "zod";
+import { ActionSchema, DepartmentSchema, RoleSchema } from "./roles";
 
 export const EncounterStatusSchema = z.enum([
   "CHECKED_IN",
@@ -25,6 +25,9 @@ export const ClaimStatusSchema = z.enum([
   "DENIED",
 ]);
 export type ClaimStatus = z.infer<typeof ClaimStatusSchema>;
+
+export const OrderTypeSchema = z.enum(["LAB", "IMAGING", "RX"]);
+export type OrderType = z.infer<typeof OrderTypeSchema>;
 
 export const PatientSchema = z.object({
   id: z.string(),
@@ -74,7 +77,7 @@ export const OrderSchema = z.object({
   id: z.string(),
   encounterId: z.string(),
   patientId: z.string(),
-  type: z.enum(["LAB", "IMAGING", "RX"]),
+  type: OrderTypeSchema,
   details: z.string().min(1),
   status: OrderStatusSchema,
   resultOrDispenseNote: z.string().optional(),
@@ -100,12 +103,17 @@ export type Claim = z.infer<typeof ClaimSchema>;
 export const AuditLogSchema = z.object({
   id: z.string(),
   actorId: z.string(),
+  actorName: z.string().optional(),
   actorRole: RoleSchema,
   actorDepartment: DepartmentSchema,
   action: z.string(),
   resourceType: z.string(),
   resourceId: z.string().optional(),
+  /** The permission that was checked. */
+  permission: ActionSchema.optional(),
+  /** The RBAC decision only. A request can be allowed and still fail, see statusCode. */
   allowed: z.boolean(),
+  statusCode: z.number().int().optional(),
   reason: z.string().optional(),
   timestamp: z.string(),
 });

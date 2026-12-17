@@ -2,32 +2,64 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Graphite neutrals and one teal accent. Red, amber and green only carry meaning. */
 @layer base {
   :root {
+    color-scheme: light;
+    --page: 250 250 250;
+    --surface: 255 255 255;
+    --raised: 242 242 243;
+    --fg: 23 23 23;
+    --fg-2: 72 72 76;
+    --fg-3: 102 102 108;
+    --accent: 15 118 110;
+    --on-accent: 255 255 255;
+    --danger: 185 28 28;
+    --warn: 138 80 8;
+    --ok: 21 112 56;
+  }
+
+  :root[data-theme="dark"] {
     color-scheme: dark;
+    --page: 20 20 21;
+    --surface: 26 26 28;
+    --raised: 37 37 40;
+    --fg: 237 237 237;
+    --fg-2: 180 180 186;
+    --fg-3: 148 148 155;
+    --accent: 45 212 191;
+    --on-accent: 4 40 36;
+    --danger: 255 122 126;
+    --warn: 229 180 84;
+    --ok: 86 201 146;
+  }
+
+  body {
+    @apply bg-page font-sans text-fg antialiased;
+  }
+
+  :focus-visible {
+    @apply outline outline-2 outline-offset-2 outline-accent;
   }
 }
 
 @layer components {
   .panel {
-    @apply rounded-xl border border-slate-800 bg-slate-900/70 p-4 sm:p-5;
+    @apply rounded-[14px] border border-fg/10 bg-surface;
   }
-  .card {
-    @apply rounded-lg border border-slate-800 bg-slate-950/70 p-3 sm:p-4;
+  .row {
+    @apply border-t border-fg/10 px-4 py-4 sm:px-5;
   }
   .field {
-    @apply block w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white placeholder:text-slate-500 focus:border-sky-500 focus:outline-none focus:ring-1 focus:ring-sky-500;
+    @apply block h-9 w-full rounded-lg border border-fg/20 bg-surface px-3 text-sm text-fg placeholder:text-fg-3 hover:border-fg/30;
   }
   .btn {
-    @apply inline-flex items-center justify-center whitespace-nowrap rounded-lg px-3.5 py-2 text-sm font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-400 disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex h-9 items-center justify-center gap-2 whitespace-nowrap rounded-lg px-3 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50;
   }
   .btn-primary {
-    @apply btn bg-sky-600 text-white hover:bg-sky-500;
+    @apply btn bg-accent text-on-accent hover:bg-accent/90;
   }
-  .btn-success {
-    @apply btn bg-emerald-600 text-white hover:bg-emerald-500;
-  }
-  .badge {
-    @apply inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-semibold;
+  .btn-secondary {
+    @apply btn border border-fg/15 bg-surface text-fg hover:bg-raised;
   }
 }

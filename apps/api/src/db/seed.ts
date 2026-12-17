@@ -14,7 +14,7 @@ export const DEMO_USERS: AuthUser[] = [
 
 export async function seedIfEmpty() {
   const { rows } = await client.execute("SELECT COUNT(*) AS total FROM users");
-  if (Number(rows[0].total) > 0) return;
+  if (Number(rows[0]?.total) > 0) return;
 
   const now = new Date().toISOString();
   const patients: Patient[] = [

@@ -64,11 +64,23 @@ const STATEMENTS = [
     resource_id TEXT,
     allowed INTEGER NOT NULL,
     reason TEXT,
-    timestamp TEXT NOT NULL
+    timestamp TEXT NOT NULL,
+    actor_name TEXT,
+    permission TEXT,
+    status_code INTEGER
   )`,
   `CREATE INDEX IF NOT EXISTS idx_audit_logs_timestamp ON audit_logs(timestamp DESC)`,
 ];
 
+// Columns added after the first release, for databases that already exist.
+const ADDED_AUDIT_COLUMNS = { actor_name: "TEXT", permission: "TEXT", status_code: "INTEGER" };
+
 export async function migrate() {
   await client.batch(STATEMENTS, "write");
+
+  const { rows } = await client.execute("PRAGMA table_info(audit_logs)");
+  const existing = new Set(rows.map((row) => String(row.name)));
+  for (const [column, type] of Object.entries(ADDED_AUDIT_COLUMNS)) {
+    if (!existing.has(column)) await client.execute(`ALTER TABLE audit_logs ADD COLUMN ${column} ${type}`);
+  }
 }

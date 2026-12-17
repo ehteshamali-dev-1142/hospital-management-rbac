@@ -1,7 +1,9 @@
 import type {
+  ApiErrorResponse,
   AuditLog,
   AuthUser,
   Claim,
+  CreatePatientRequest,
   Encounter,
   Order,
   Patient,
@@ -16,16 +18,6 @@ export interface ApiResult<T> {
   data?: T;
   /** Raw response body of a rejected request. */
   error?: unknown;
-}
-
-export interface NewPatient {
-  firstName: string;
-  lastName: string;
-  dob: string;
-  phone: string;
-  insuranceProvider?: string;
-  policyNumber?: string;
-  allergies?: string[];
 }
 
 async function request<T>(
@@ -51,33 +43,16 @@ async function request<T>(
     return {
       ok: false,
       status: 0,
-      error: { reason: `Cannot reach the API at ${API_BASE}. Is "npm run dev:api" running?` },
+      error: {
+        error: { code: "INTERNAL", message: `Cannot reach the API at ${API_BASE}. Is "npm run dev:api" running?` },
+      },
     };
   }
 }
 
-/** Turns any API error body (policy, state machine, or Zod) into one readable line. */
+/** The message from the API's error body, or the fallback if there is none. */
 export function describeError(body: unknown, fallback: string): string {
-  if (!body || typeof body !== "object") return fallback;
-  const { reason, error, from, to } = body as Record<string, unknown>;
-  if (typeof reason === "string") return reason;
-  if (typeof error === "string") {
-    return typeof from === "string" && typeof to === "string"
-      ? `${error}: ${from} → ${to}`
-      : error;
-  }
-  if (error && typeof error === "object") {
-    const { formErrors = [], fieldErrors = {} } = error as {
-      formErrors?: string[];
-      fieldErrors?: Record<string, string[]>;
-    };
-    const parts = [
-      ...formErrors,
-      ...Object.entries(fieldErrors).map(([field, messages]) => `${field}: ${messages.join(", ")}`),
-    ];
-    if (parts.length) return parts.join("; ");
-  }
-  return fallback;
+  return (body as Partial<ApiErrorResponse> | undefined)?.error?.message ?? fallback;
 }
 
 export const hmsApi = {
@@ -86,7 +61,7 @@ export const hmsApi = {
   getPatients: (userId: string) =>
     request<{ patients: Patient[] }>("/api/patients", userId),
 
-  createPatient: (userId: string, payload: NewPatient) =>
+  createPatient: (userId: string, payload: CreatePatientRequest) =>
     request<{ patient: Patient }>("/api/patients", userId, {
       method: "POST",
       body: payload,

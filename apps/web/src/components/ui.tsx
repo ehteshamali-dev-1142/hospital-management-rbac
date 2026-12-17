@@ -1,41 +1,46 @@
 import type { ReactNode } from "react";
-import type { Action, Role } from "@hms/shared-types";
-import type { Resource } from "@/hooks/useWorkbench";
-import { formatLabel, statusTone } from "@/lib/format";
-import { hasUiHint } from "@/lib/rbac-ui";
+import {
+  hasPermission,
+  type Action,
+  type ClaimStatus,
+  type EncounterStatus,
+  type OrderStatus,
+  type Role,
+} from "@hms/shared-types";
+import type { Resource } from "@/hooks/types";
+import { formatLabel, statusColor } from "@/lib/format";
 
-export function StatusBadge({ status }: { status: string }) {
-  return <span className={`badge ${statusTone(status)}`}>{formatLabel(status)}</span>;
+export function Status({ status }: { status: EncounterStatus | OrderStatus | ClaimStatus }) {
+  return (
+    <span className={`inline-flex items-center gap-2 whitespace-nowrap text-[13px] font-medium ${statusColor(status)}`}>
+      <span aria-hidden className="h-2 w-2 rounded-full bg-current" />
+      {formatLabel(status)}
+    </span>
+  );
 }
 
-export function SectionHeader({
-  title,
-  description,
-  aside,
-}: {
-  title: string;
-  description: string;
-  aside?: ReactNode;
-}) {
+export function SectionHeader({ title, aside }: { title: string; aside?: ReactNode }) {
   return (
-    <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
-      <div>
-        <h2 className="text-base font-semibold text-white">{title}</h2>
-        <p className="text-xs text-slate-400">{description}</p>
-      </div>
+    <div className="flex min-h-14 flex-wrap items-center justify-between gap-3 px-4 py-2 sm:px-5">
+      <h2 className="text-[15px] font-medium">{title}</h2>
       {aside}
     </div>
   );
 }
 
 /** Non-blocking: the control stays usable and the server makes the decision. */
-export function RoleHint({ role, action }: { role?: Role; action: Action }) {
-  if (!role || hasUiHint(role, action)) return null;
-  return (
-    <p className="text-xs text-amber-300">
-      {formatLabel(role)} is not expected to have this permission. The server decides.
-    </p>
-  );
+export function RoleHint({
+  role,
+  actions,
+  children,
+}: {
+  role?: Role;
+  /** The hint shows only when the role has none of these. */
+  actions: Action[];
+  children: ReactNode;
+}) {
+  if (!role || actions.some((action) => hasPermission(role, action))) return null;
+  return <p className="text-[13px] text-warn">{children}</p>;
 }
 
 /** Renders loading, restricted, failed and empty states; otherwise the children. */
@@ -52,23 +57,19 @@ export function ResourceView<T>({
 }) {
   if (resource.state === "forbidden") {
     return (
-      <div role="status" className="rounded-lg border border-amber-500/40 bg-amber-950/30 p-4">
-        <p className="text-sm font-semibold text-amber-300">403 — Access restricted</p>
-        <p className="mt-1 text-sm text-amber-100/80">{restricted}</p>
+      <div role="status" className="row">
+        <p className="text-sm font-medium text-warn">403 · Access restricted</p>
+        <p className="mt-1 text-sm text-fg-2">{restricted}</p>
       </div>
     );
   }
   const message =
     resource.state === "loading"
-      ? "Loading…"
+      ? "Loading"
       : resource.state === "error"
-        ? "Could not load this data. Check the API and press Refresh."
+        ? "Could not load this data. Check the API, then refresh."
         : resource.items.length === 0
           ? empty
           : null;
-  return message ? (
-    <p className="py-8 text-center text-sm text-slate-400">{message}</p>
-  ) : (
-    <>{children}</>
-  );
+  return message ? <p className="row py-10 text-center text-sm text-fg-3">{message}</p> : <>{children}</>;
 }

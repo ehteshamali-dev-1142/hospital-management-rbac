@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import type { AuditLog } from "@hms/shared-types";
-import type { Resource } from "@/hooks/useWorkbench";
+import type { Resource } from "@/hooks/types";
 import { formatDateTime, formatLabel } from "@/lib/format";
 import { ResourceView, SectionHeader } from "./ui";
 
@@ -15,24 +15,23 @@ export function AuditTrail({ auditLogs }: { auditLogs: Resource<AuditLog> }) {
   );
 
   return (
-    <section className="panel">
+    <section className="panel overflow-hidden">
       <SectionHeader
-        title="Audit Trail"
-        description="Latest 100 access decisions, newest first"
+        title="Audit trail"
         aside={
           auditLogs.state === "ready" && (
-            <div className="flex gap-1" role="group" aria-label="Filter by decision">
+            <div className="flex gap-1 rounded-[10px] bg-raised p-1" role="group" aria-label="Filter by decision">
               {FILTERS.map((f) => (
                 <button
                   key={f}
                   type="button"
                   aria-pressed={filter === f}
                   onClick={() => setFilter(f)}
-                  className={`btn py-1 text-xs ${
-                    filter === f ? "bg-sky-600 text-white" : "bg-slate-800 text-slate-300 hover:text-white"
+                  className={`h-7 rounded-md px-3 text-[13px] font-medium transition-colors ${
+                    filter === f ? "border border-fg/15 bg-surface text-fg" : "text-fg-2 hover:text-fg"
                   }`}
                 >
-                  {f}
+                  {formatLabel(f)}
                 </button>
               ))}
             </div>
@@ -41,35 +40,31 @@ export function AuditTrail({ auditLogs }: { auditLogs: Resource<AuditLog> }) {
       />
       <ResourceView
         resource={auditLogs}
-        restricted="Only Department Admins and System Admins can read the audit trail."
-        empty="No audit entries yet."
+        restricted="Only department admins and system admins can read the audit trail."
+        empty="No audit entries yet"
       >
-        <ul className="max-h-[34rem] space-y-2 overflow-y-auto pr-1">
+        <ul className="max-h-[36rem] overflow-y-auto">
           {entries.map((log) => (
-            <li key={log.id} className="card flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
-              <div className="min-w-0 space-y-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span
-                    className={`badge font-mono ${
-                      log.allowed
-                        ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-300"
-                        : "border-rose-500/40 bg-rose-500/10 text-rose-300"
-                    }`}
-                  >
-                    {log.allowed ? "ALLOW" : "DENY"}
-                  </span>
-                  <span className="break-all font-mono text-xs text-slate-200">{log.action}</span>
-                  <span className="text-xs text-slate-400">by {formatLabel(log.actorRole)}</span>
-                </div>
-                {log.reason && <p className="text-xs text-slate-400">{log.reason}</p>}
+            <li key={log.id} className="row grid gap-1 py-3 sm:grid-cols-[4rem_1fr_auto] sm:gap-4">
+              <span className={`font-mono text-xs font-medium leading-5 ${log.allowed ? "text-ok" : "text-danger"}`}>
+                {log.allowed ? "ALLOW" : "DENY"}
+              </span>
+              <div className="min-w-0">
+                <p className="break-all font-mono text-[13px]">{log.action}</p>
+                <p className="text-[13px] text-fg-2">
+                  {log.actorName ?? log.actorId} · {formatLabel(log.actorRole)} · {formatLabel(log.actorDepartment)}
+                </p>
+                <p className="text-[13px] text-fg-3">
+                  {[log.permission, log.reason, log.statusCode && `HTTP ${log.statusCode}`].filter(Boolean).join(" · ")}
+                </p>
               </div>
-              <time dateTime={log.timestamp} className="shrink-0 text-xs text-slate-500">
+              <time dateTime={log.timestamp} className="text-[13px] tabular-nums text-fg-3">
                 {formatDateTime(log.timestamp)}
               </time>
             </li>
           ))}
           {entries.length === 0 && (
-            <li className="py-6 text-center text-sm text-slate-400">No {filter} entries.</li>
+            <li className="row py-8 text-center text-sm text-fg-3">No {filter.toLowerCase()} entries</li>
           )}
         </ul>
       </ResourceView>

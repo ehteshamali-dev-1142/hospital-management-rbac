@@ -1,24 +1,21 @@
-import type { Context, Next } from "hono";
+import type { MiddlewareHandler } from "hono";
 import { users } from "../db/repository.js";
-import type { AppEnv } from "./rbac.js";
+import { HttpError } from "../lib/errors.js";
+import type { AppEnv } from "./types.js";
 
-export async function authMiddleware(c: Context<AppEnv>, next: Next) {
-  const userId =
-    c.req.header("x-demo-user-id") ||
-    c.req.header("authorization")?.replace(/^Bearer\s+/i, "").trim();
+export const DEMO_USER_HEADER = "x-demo-user-id";
 
-  if (!userId) {
-    return c.json(
-      { error: "Unauthorized", reason: "Provide x-demo-user-id or Authorization header" },
-      401
-    );
-  }
+/**
+ * DEMO AUTHENTICATION: trusts the header as the caller's identity. A real
+ * deployment would verify a session or token here; nothing downstream changes.
+ */
+export const authenticate: MiddlewareHandler<AppEnv> = async (c, next) => {
+  const userId = c.req.header(DEMO_USER_HEADER);
+  if (!userId) throw new HttpError("UNAUTHORIZED", `Provide the ${DEMO_USER_HEADER} header`);
 
   const user = await users.find(userId);
-  if (!user) {
-    return c.json({ error: "Unauthorized", reason: `Unknown user id: ${userId}` }, 401);
-  }
+  if (!user) throw new HttpError("UNAUTHORIZED", "Unknown user");
 
   c.set("user", user);
   await next();
-}
+};
